@@ -1,0 +1,53 @@
+# Laboratório local de recon DNS/IP.
+# Tudo fica numa rede isolada 172.28.0.0/24 — nada aqui é exposto para fora da sua máquina.
+name: dns-ip-lab
+
+services:
+  ns1:
+    image: ubuntu/bind9:latest
+    container_name: lab-ns1
+    environment:
+      - TZ=America/Sao_Paulo
+      - BIND9_USER=root
+    volumes:
+      - ./bind/named.conf:/etc/bind/named.conf:ro
+      - ./bind/db.lab.local:/etc/bind/db.lab.local:ro
+      - ./bind/db.172.28.0:/etc/bind/db.172.28.0:ro
+    ports:
+      # só no localhost do host, para usar os scripts direto do Windows
+      - "127.0.0.1:5353:53/udp"
+      - "127.0.0.1:5353:53/tcp"
+    networks:
+      labnet:
+        ipv4_address: 172.28.0.53
+
+  web:
+    image: nginx:alpine
+    container_name: lab-web
+    networks:
+      labnet:
+        ipv4_address: 172.28.0.80
+
+  toolbox:
+    # imagem com dig, nmap, tcpdump, curl, tshark etc.
+    image: nicolaka/netshoot:latest
+    container_name: lab-toolbox
+    command: ["sleep", "infinity"]
+    dns:
+      - 172.28.0.53
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    volumes:
+      - ../capturas:/capturas      # salve aqui os .pcap para abrir no Wireshark
+      - ../scripts:/scripts:ro
+    networks:
+      labnet:
+        ipv4_address: 172.28.0.10
+
+networks:
+  labnet:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24

@@ -1,0 +1,14 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Capturas podem conter seus IPs, MACs e consultas reais.
+# Revise antes de publicar e, se quiser versionar uma, use: git add -f capturas/arquivo.pcapng
+capturas/*.pcap
+capturas/*.pcapng
+!capturas/.gitkeep
+
+# Saídas dos scripts
+*.json.out
+resultados/

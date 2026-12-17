@@ -1,0 +1,36 @@
+$TTL 3600
+@       IN  SOA ns1.lab.local. admin.lab.local. (
+            2026121701 ; serial (AAAAMMDDnn)
+            3600       ; refresh
+            900        ; retry
+            604800     ; expire
+            300 )      ; negative cache TTL
+
+; --- Servidores de nome e e-mail ---
+@           IN  NS      ns1.lab.local.
+@           IN  MX  10  mail.lab.local.
+@           IN  TXT     "v=spf1 mx -all"
+
+; --- Hosts "públicos" ---
+ns1         IN  A       172.28.0.53
+www         IN  A       172.28.0.80
+@           IN  A       172.28.0.80
+mail        IN  A       172.28.0.25
+
+; --- Aliases ---
+blog        IN  CNAME   www
+webmail     IN  CNAME   mail
+
+; --- Hosts "internos" que NUNCA deveriam vazar via AXFR ---
+dev         IN  A       172.28.0.90
+vpn         IN  A       172.28.0.1
+backup      IN  A       172.28.0.200
+jenkins     IN  A       172.28.0.91
+intranet    IN  A       172.28.0.92
+
+; --- Serviços ---
+_ldap._tcp  IN  SRV 0 5 389 intranet.lab.local.
+
+; --- Informação sensível esquecida (clássico!) ---
+backup      IN  TXT     "senha temporaria do backup trocar depois"
+flag        IN  TXT     "FLAG{axfr_vaza_tudo_restrinja_o_allow_transfer}"

@@ -1,0 +1,14 @@
+$TTL 3600
+@       IN  SOA ns1.lab.local. admin.lab.local. (
+            2026121701 3600 900 604800 300 )
+@       IN  NS  ns1.lab.local.
+
+1       IN  PTR vpn.lab.local.
+10      IN  PTR toolbox.lab.local.
+25      IN  PTR mail.lab.local.
+53      IN  PTR ns1.lab.local.
+80      IN  PTR www.lab.local.
+90      IN  PTR dev.lab.local.
+91      IN  PTR jenkins.lab.local.
+92      IN  PTR intranet.lab.local.
+200     IN  PTR backup.lab.local.
