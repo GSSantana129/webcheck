@@ -1,0 +1,26 @@
+# Lab para testar o webcheck (e praticar com o OWASP ZAP) sem tocar em nenhum site real.
+# Tudo fica preso em 127.0.0.1: ninguém de fora da sua máquina acessa.
+#
+#   http://localhost:8080  -> site VULNERÁVEL (o webcheck deve achar ~15 problemas)
+#   http://localhost:8081  -> o MESMO site, configurado do jeito certo (compare!)
+#   http://localhost:3000  -> OWASP Juice Shop, para praticar ataques ativos (SQLi, XSS...)
+name: webcheck-lab
+
+services:
+  sites:
+    image: nginx:1.27-alpine
+    container_name: webcheck-sites
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./html:/usr/share/nginx/html:ro
+      # o git não deixa versionar uma pasta ".git" dentro do repo, então montamos ela aqui
+      - ./git-exposto:/usr/share/nginx/html/vulneravel/.git:ro
+    ports:
+      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:8081:8081"
+
+  juice-shop:
+    image: bkimminich/juice-shop:latest
+    container_name: webcheck-juice-shop
+    ports:
+      - "127.0.0.1:3000:3000"

@@ -5,10 +5,13 @@ __pycache__/
 
 # Capturas podem conter seus IPs, MACs e consultas reais.
 # Revise antes de publicar e, se quiser versionar uma, use: git add -f capturas/arquivo.pcapng
-capturas/*.pcap
-capturas/*.pcapng
-!capturas/.gitkeep
+**/capturas/*.pcap
+**/capturas/*.pcapng
 
 # Saídas dos scripts
-*.json.out
 resultados/
+
+# Relatórios gerados pelo webcheck (podem conter detalhes do seu site)
+relatorio*.md
+relatorio*.json
+*.json.out
