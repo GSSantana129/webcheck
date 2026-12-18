@@ -42,10 +42,15 @@ jobs:
         shell: bash
         run: |
           ./${{ matrix.arquivo }} --version
-          python lab-web/servidor_sem_docker.py &
-          sleep 3
+          python lab-web/servidor_sem_docker.py > servidor.log 2>&1 &
+          # espera o lab responder (até 30 s)
+          for i in $(seq 1 30); do
+            python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/', timeout=2)" 2>/dev/null && break
+            sleep 1
+          done
           set +e
-          ./${{ matrix.arquivo }} http://127.0.0.1:8080 --offline --sem-dns --json r.json > /dev/null
+          ./${{ matrix.arquivo }} http://127.0.0.1:8080 --offline --sem-dns --timeout 20 --json r.json
+          echo "código de saída: $?"
           set -e
           python -c "import json,sys; n=json.load(open('r.json'))['nota']; print('nota', n); sys.exit(n != 'F')"
       - uses: actions/upload-artifact@v4
