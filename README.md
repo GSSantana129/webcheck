@@ -13,7 +13,7 @@ atrás do Cloudflare e mais.
 - 📊 **Relatório HTML** bonito (tema claro/escuro, filtros, imprime em PDF), além de Markdown e JSON
 - ☁️ **Cloudflare / túneis**: entende sites atrás de CDN, Cloudflare Access e procura a origem exposta
 - 🧪 **Lab local**: o mesmo site em versão *vulnerável* (nota F) e *corrigida* (nota A)
-- 📦 **Sem clonar**: `pipx`, `uvx`, Docker ou GitHub Action
+- 📦 **Do jeito que preferir**: executável pronto (sem Python), `pipx`/`uvx`/`pip`, Docker, clonando o repo ou GitHub Action
 
 > ⚠️ **Use apenas em sites que você é dono ou tem autorização por escrito para testar.**
 > Mesmo checagens leves podem ser consideradas acesso indevido (Lei 12.737/2012, art. 154-A do Código Penal).
@@ -22,9 +22,42 @@ atrás do Cloudflare e mais.
 
 ---
 
-## 🚀 Instalação (sem clonar o repositório)
+## 🚀 Instalação
 
-Escolha **uma** opção:
+Escolha a forma que combina com você:
+
+| | Precisa de | Ideal para |
+|---|---|---|
+| [1. Executável pronto](#1-executável-pronto-sem-python) | nada | quem só quer rodar |
+| [2. pipx / uv / pip](#2-pipx--uv--pip) | Python 3.10+ | quem já usa Python |
+| [3. Docker](#3-docker) | Docker | servidores e quem não quer instalar nada no sistema |
+| [4. Clonando o repositório](#4-clonando-o-repositório) | Python 3.10+ e git | estudar o código, usar o lab, contribuir |
+
+### 1. Executável pronto (sem Python)
+
+Baixe na página de **[Releases](https://github.com/GSSantana129/webcheck/releases/latest)**:
+
+| Sistema | Arquivo |
+|---|---|
+| Windows | `webcheck-windows-x64.exe` |
+| Linux | `webcheck-linux-x64` |
+| macOS (Apple Silicon) | `webcheck-macos-arm64` |
+
+```powershell
+# Windows (PowerShell, na pasta onde baixou)
+.\webcheck-windows-x64.exe https://seusite.com.br --html relatorio.html
+```
+```bash
+# Linux / macOS
+chmod +x webcheck-linux-x64
+./webcheck-linux-x64 https://seusite.com.br --html relatorio.html
+```
+
+> O executável não tem assinatura digital, então o Windows pode mostrar "O Windows protegeu o computador":
+> clique em **Mais informações → Executar assim mesmo**. No macOS, libere em **Ajustes → Privacidade e Segurança**.
+> Confira a integridade com o `SHA256SUMS.txt` da release.
+
+### 2. pipx / uv / pip
 
 **pipx** (recomendado: instala o comando `webcheck` isolado)
 ```bash
@@ -32,7 +65,7 @@ pipx install git+https://github.com/GSSantana129/webcheck
 webcheck https://seusite.com.br --html relatorio.html
 ```
 
-**uv** (roda sem instalar nada)
+**uv** (roda sem instalar nada permanente)
 ```bash
 uvx --from git+https://github.com/GSSantana129/webcheck webcheck https://seusite.com.br --html relatorio.html
 ```
@@ -42,16 +75,28 @@ uvx --from git+https://github.com/GSSantana129/webcheck webcheck https://seusite
 pip install git+https://github.com/GSSantana129/webcheck
 ```
 
-**Docker** (não precisa nem de Python)
+### 3. Docker
+
 ```bash
 docker run --rm -v "$PWD:/relatorios" ghcr.io/gssantana129/webcheck https://seusite.com.br --autorizado --html relatorio.html
-# no PowerShell troque "$PWD" por "${PWD}"
-# para testar um site rodando na sua máquina use http://host.docker.internal:PORTA
+```
+- No PowerShell troque `"$PWD"` por `"${PWD}"`; o relatório aparece na pasta atual.
+- Para testar um site rodando na sua própria máquina use `http://host.docker.internal:PORTA` em vez de `localhost`.
+
+### 4. Clonando o repositório
+
+```bash
+git clone https://github.com/GSSantana129/webcheck.git
+cd webcheck
+pip install -e .                 # instala o comando webcheck apontando para o código clonado
+webcheck https://seusite.com.br --html relatorio.html
 ```
 
-**GitHub Action** (testa o seu site a cada deploy, veja [abaixo](#-no-cicd-github-actions))
+Sem instalar, de dentro da pasta clonada: `pip install -r requirements.txt` e depois
+`python -m webcheck https://seusite.com.br`. Clonando você também tem o [lab](#-lab-teste-sem-tocar-em-nenhum-site-real),
+os [testes](#-testes) e o [lab de fundamentos](#-fundamentos-dns-ip-e-wireshark).
 
-> Requer Python 3.10+ nas opções pip/pipx/uv.
+Também dá para usar como **GitHub Action**, sem instalar nada: veja [No CI/CD](#-no-cicd-github-actions).
 
 ## 📋 Uso
 
@@ -185,6 +230,7 @@ tests/               testes automatizados
 fundamentos/         lab de DNS / IP / Wireshark
 action.yml           GitHub Action
 Dockerfile           imagem ghcr.io/gssantana129/webcheck
+empacotamento/       ponto de entrada dos executáveis (PyInstaller)
 ```
 
 ## 🤝 Contribuindo

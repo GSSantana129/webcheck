@@ -1,0 +1,82 @@
+name: release
+
+# Gera executáveis standalone (não precisam de Python) e publica na página de Releases.
+# Para lançar uma versão: git tag v2.0.0 && git push origin v2.0.0
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  executaveis:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            arquivo: webcheck-windows-x64.exe
+          - os: ubuntu-latest
+            arquivo: webcheck-linux-x64
+          - os: macos-latest
+            arquivo: webcheck-macos-arm64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Instalar dependências
+        run: pip install . pyinstaller
+      - name: Gerar executável
+        shell: bash
+        run: |
+          pyinstaller --onefile --name webcheck --paths . \
+            --collect-data certifi --collect-submodules dns --copy-metadata webcheck \
+            empacotamento/webcheck_exe.py
+          if [ "$RUNNER_OS" = "Windows" ]; then src=dist/webcheck.exe; else src=dist/webcheck; fi
+          mv "$src" "${{ matrix.arquivo }}"
+      - name: Testar executável
+        shell: bash
+        run: |
+          ./${{ matrix.arquivo }} --version
+          python lab-web/servidor_sem_docker.py &
+          sleep 3
+          set +e
+          ./${{ matrix.arquivo }} http://127.0.0.1:8080 --offline --sem-dns --json r.json > /dev/null
+          set -e
+          python -c "import json,sys; n=json.load(open('r.json'))['nota']; print('nota', n); sys.exit(n != 'F')"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.arquivo }}
+          path: ${{ matrix.arquivo }}
+
+  publicar:
+    needs: executaveis
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Checksums
+        run: cd dist && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true
+          body: |
+            ## Download
+            | Sistema | Arquivo |
+            |---|---|
+            | Windows | `webcheck-windows-x64.exe` |
+            | Linux | `webcheck-linux-x64` (rode `chmod +x` antes) |
+            | macOS (Apple Silicon) | `webcheck-macos-arm64` (rode `chmod +x` e libere em Ajustes → Privacidade e Segurança) |
+
+            Não precisa instalar Python. Exemplo: `webcheck-windows-x64.exe https://seusite.com.br --html relatorio.html`
+
+            > O Windows pode mostrar "O Windows protegeu o computador" porque o executável não tem assinatura digital:
+            > clique em **Mais informações → Executar assim mesmo**. Confira o arquivo com `SHA256SUMS.txt`.
