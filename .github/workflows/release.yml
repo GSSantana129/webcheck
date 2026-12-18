@@ -1,7 +1,7 @@
 name: release
 
-# Gera executáveis standalone (não precisam de Python) e publica na página de Releases.
-# Para lançar uma versão: git tag v2.0.0 && git push origin v2.0.0
+# Gera os executáveis e o instalador do Windows, testa cada um e publica na página de Releases.
+# Para lançar uma versão: git tag v2.0.2 && git push origin v2.0.2
 on:
   push:
     tags: ["v*"]
@@ -11,13 +11,75 @@ permissions:
   contents: write
 
 jobs:
-  executaveis:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Instalar dependências
+        run: |
+          pip install . pyinstaller
+          choco install innosetup --no-progress -y > /dev/null || true
+      - name: Gerar programa (em pasta, com metadados de versão)
+        run: |
+          VERSAO=$(python empacotamento/versao_windows.py versao_windows.txt)
+          echo "VERSAO=$VERSAO" >> "$GITHUB_ENV"
+          pyinstaller --onedir --noupx --name webcheck --paths . --version-file versao_windows.txt \
+            --collect-data certifi --collect-submodules dns --copy-metadata webcheck \
+            empacotamento/webcheck_exe.py
+      - name: Gerar instalador e versão portátil
+        shell: pwsh
+        run: |
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp "/DMyAppVersion=$env:VERSAO" empacotamento\webcheck.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC falhou" }
+          Move-Item "dist\webcheck-setup-$env:VERSAO.exe" webcheck-setup-windows-x64.exe
+          Compress-Archive -Path dist\webcheck -DestinationPath webcheck-windows-x64-portatil.zip
+          Get-Item webcheck-setup-windows-x64.exe, webcheck-windows-x64-portatil.zip | Format-Table Name, Length
+      - name: Subir o lab vulnerável
+        run: |
+          python lab-web/servidor_sem_docker.py > servidor.log 2>&1 &
+          for i in $(seq 1 30); do
+            python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/', timeout=2)" 2>/dev/null && break
+            sleep 1
+          done
+      - name: Testar instalador (instala, roda, desinstala)
+        shell: pwsh
+        run: |
+          $destino = "$env:RUNNER_TEMP\webcheck-instalado"
+          Start-Process .\webcheck-setup-windows-x64.exe -Wait -ArgumentList `
+            "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/TASKS=addtopath", "/DIR=`"$destino`""
+          if (-not (Test-Path "$destino\webcheck.exe")) { throw "o instalador não criou webcheck.exe" }
+          $path = (Get-ItemProperty HKCU:\Environment).Path
+          if ($path -notlike "*$destino*") { throw "o instalador não adicionou ao PATH" }
+          & "$destino\webcheck.exe" --version
+          & "$destino\webcheck.exe" http://127.0.0.1:8080 --offline --sem-dns --timeout 20 --json r.json | Out-Null
+          $nota = (Get-Content r.json | ConvertFrom-Json).nota
+          Write-Host "nota $nota"
+          if ($nota -ne "F") { throw "esperava nota F no lab vulnerável" }
+          $desinstalador = Get-ChildItem "$destino\unins*.exe" | Select-Object -First 1
+          Start-Process $desinstalador.FullName -Wait -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"
+          Start-Sleep 3
+          if (Test-Path "$destino\webcheck.exe") { throw "o desinstalador não removeu os arquivos" }
+          if ((Get-ItemProperty HKCU:\Environment).Path -like "*$destino*") { throw "o desinstalador não limpou o PATH" }
+          Write-Host "instalar → rodar → desinstalar: ok"
+          $global:LASTEXITCODE = 0   # o webcheck sai com 1 (achado ALTA no lab), o que é esperado
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: |
+            webcheck-setup-windows-x64.exe
+            webcheck-windows-x64-portatil.zip
+
+  linux-macos:
     strategy:
       fail-fast: false
       matrix:
         include:
-          - os: windows-latest
-            arquivo: webcheck-windows-x64.exe
           - os: ubuntu-latest
             arquivo: webcheck-linux-x64
           - os: macos-latest
@@ -28,22 +90,17 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-      - name: Instalar dependências
-        run: pip install . pyinstaller
+      - run: pip install . pyinstaller
       - name: Gerar executável
-        shell: bash
         run: |
           pyinstaller --onefile --name webcheck --paths . \
             --collect-data certifi --collect-submodules dns --copy-metadata webcheck \
             empacotamento/webcheck_exe.py
-          if [ "$RUNNER_OS" = "Windows" ]; then src=dist/webcheck.exe; else src=dist/webcheck; fi
-          mv "$src" "${{ matrix.arquivo }}"
+          mv dist/webcheck "${{ matrix.arquivo }}"
       - name: Testar executável
-        shell: bash
         run: |
           ./${{ matrix.arquivo }} --version
           python lab-web/servidor_sem_docker.py > servidor.log 2>&1 &
-          # espera o lab responder (até 30 s)
           for i in $(seq 1 30); do
             python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/', timeout=2)" 2>/dev/null && break
             sleep 1
@@ -59,7 +116,7 @@ jobs:
           path: ${{ matrix.arquivo }}
 
   publicar:
-    needs: executaveis
+    needs: [windows, linux-macos]
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     steps:
@@ -75,14 +132,15 @@ jobs:
           generate_release_notes: true
           body: |
             ## Download
-            | Sistema | Arquivo |
-            |---|---|
-            | Windows | `webcheck-windows-x64.exe` |
-            | Linux | `webcheck-linux-x64` (rode `chmod +x` antes) |
-            | macOS (Apple Silicon) | `webcheck-macos-arm64` (rode `chmod +x` e libere em Ajustes → Privacidade e Segurança) |
+            | Sistema | Arquivo | Como usar |
+            |---|---|---|
+            | **Windows** (recomendado) | `webcheck-setup-windows-x64.exe` | instalador: cria atalho no Menu Iniciar, opção de adicionar ao PATH e desinstalador |
+            | Windows (portátil) | `webcheck-windows-x64-portatil.zip` | extraia e rode `webcheck.exe` da pasta |
+            | Linux | `webcheck-linux-x64` | `chmod +x` e rode |
+            | macOS (Apple Silicon) | `webcheck-macos-arm64` | `chmod +x` e libere em Ajustes → Privacidade e Segurança |
 
-            Não precisa instalar Python. **Duplo clique** abre o modo interativo (pergunta o site e abre o relatório no navegador).
-            Pelo terminal: `webcheck-windows-x64.exe https://seusite.com.br --html relatorio.html`
+            Não precisa instalar Python. Aberto pelo atalho ou com duplo clique, o webcheck pergunta qual site testar
+            e abre o relatório no navegador. Pelo terminal: `webcheck https://seusite.com.br --html relatorio.html`
 
-            > O Windows pode mostrar "O Windows protegeu o computador" porque o executável não tem assinatura digital:
-            > clique em **Mais informações → Executar assim mesmo**. Confira o arquivo com `SHA256SUMS.txt`.
+            > Os arquivos ainda não têm assinatura digital: o Windows pode mostrar "O Windows protegeu o computador"
+            > (clique em **Mais informações → Executar assim mesmo**). Confira a integridade com `SHA256SUMS.txt`.

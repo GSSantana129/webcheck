@@ -37,29 +37,33 @@ Escolha a forma que combina com você:
 
 Baixe na página de **[Releases](https://github.com/GSSantana129/webcheck/releases/latest)**:
 
-| Sistema | Arquivo |
-|---|---|
-| Windows | `webcheck-windows-x64.exe` |
-| Linux | `webcheck-linux-x64` |
-| macOS (Apple Silicon) | `webcheck-macos-arm64` |
+| Sistema | Arquivo | |
+|---|---|---|
+| **Windows** (recomendado) | `webcheck-setup-windows-x64.exe` | instalador: atalho no Menu Iniciar, opção de PATH, desinstalador |
+| Windows (portátil) | `webcheck-windows-x64-portatil.zip` | extraia e rode `webcheck.exe`, sem instalar |
+| Linux | `webcheck-linux-x64` | `chmod +x` e rode |
+| macOS (Apple Silicon) | `webcheck-macos-arm64` | `chmod +x` e libere em Ajustes → Privacidade e Segurança |
 
-**Jeito mais fácil:** dê **duplo clique** no arquivo. Ele pergunta qual site testar, roda o check-up,
-salva o relatório HTML na mesma pasta e abre no navegador.
+**Windows:** rode o instalador e abra o **webcheck** pelo Menu Iniciar. Ele pergunta qual site testar,
+faz o check-up, salva o relatório HTML em **Documentos** e abre no navegador. O instalador não pede
+administrador e pode ser removido em Configurações → Aplicativos.
 
-**Pelo terminal** (todas as opções, veja `--help`):
+Marcando "Adicionar ao PATH" na instalação, o comando funciona em qualquer terminal novo:
 ```powershell
-# Windows: na pasta onde baixou, botão direito → "Abrir no Terminal"
-.\webcheck-windows-x64.exe https://seusite.com.br --html relatorio.html
+webcheck https://seusite.com.br --html relatorio.html
 ```
+
 ```bash
 # Linux / macOS
 chmod +x webcheck-linux-x64
 ./webcheck-linux-x64 https://seusite.com.br --html relatorio.html
 ```
 
-> O executável não tem assinatura digital, então o Windows pode mostrar "O Windows protegeu o computador":
-> clique em **Mais informações → Executar assim mesmo**. No macOS, libere em **Ajustes → Privacidade e Segurança**.
-> Confira a integridade com o `SHA256SUMS.txt` da release.
+> **Sobre alertas de antivírus:** os arquivos ainda não têm assinatura digital. O Windows pode mostrar
+> "O Windows protegeu o computador" (clique em **Mais informações → Executar assim mesmo**) e, raramente,
+> o Defender pode acusar um falso positivo por heurística (detecções terminadas em `!ml`). O código é aberto,
+> cada arquivo é gerado e testado pelo GitHub Actions a partir deste repositório e você pode conferir a
+> integridade com o `SHA256SUMS.txt`. Se preferir evitar isso, use o [pipx](#2-pipx--uv--pip) ou o [Docker](#3-docker).
 
 ### 2. pipx / uv / pip
 
@@ -234,7 +238,7 @@ tests/               testes automatizados
 fundamentos/         lab de DNS / IP / Wireshark
 action.yml           GitHub Action
 Dockerfile           imagem ghcr.io/gssantana129/webcheck
-empacotamento/       ponto de entrada dos executáveis (PyInstaller)
+empacotamento/       executáveis (PyInstaller) e instalador do Windows (Inno Setup)
 ```
 
 ## 🤝 Contribuindo
