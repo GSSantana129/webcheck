@@ -15,5 +15,23 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
-      - run: pip install -r requirements.txt
+      - run: pip install .
       - run: python -m unittest discover -s tests -v
+      - name: comando instalado funciona
+        run: webcheck --version
+
+  action:
+    # testa a própria GitHub Action contra o lab vulnerável
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python lab-web/servidor_sem_docker.py &
+      - run: sleep 2
+      - uses: ./
+        id: webcheck
+        with:
+          url: http://localhost:8080
+          args: --offline --sem-dns
+          falhar-se-alta: "false"
+      - name: o lab vulnerável tem que tirar F
+        run: test "${{ steps.webcheck.outputs.nota }}" = "F"

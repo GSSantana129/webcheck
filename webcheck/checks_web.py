@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 import secrets
 
+from .arquivos import ARQUIVOS
 from .core import Achado, Alvo, Cliente
 
 A01 = "A01 Quebra de controle de acesso"
@@ -204,56 +205,25 @@ def checar_metodos(alvo: Alvo, cli: Cliente) -> list[Achado]:
 
 
 # --------------------------------------------------------------------------- arquivos sensíveis
-def _texto(b: bytes) -> str:
-    return b.decode("utf-8", errors="replace")
-
-
-# (caminho, severidade, título, validador do conteúdo) — o validador evita falso positivo
-# em sites que respondem 200 para qualquer caminho (SPAs, páginas de erro personalizadas).
-ARQUIVOS = [
-    ("/.git/HEAD", "ALTA", "Repositório .git exposto",
-     lambda b: _texto(b).startswith("ref: refs/") or re.fullmatch(rb"[0-9a-f]{40}\s*", b) is not None),
-    ("/.git/config", "ALTA", "Configuração do .git exposta", lambda b: b"[core]" in b),
-    ("/.env", "ALTA", "Arquivo .env exposto (senhas/chaves)",
-     lambda b: re.search(rb"^[A-Z][A-Z0-9_]*=", b, re.M) is not None and b"<html" not in b.lower()),
-    ("/.htpasswd", "ALTA", "Arquivo .htpasswd exposto",
-     lambda b: re.search(rb"^[\w.-]+:(\$apr1\$|\$2[aby]\$|\{SHA\}|\$1\$)", b, re.M) is not None),
-    ("/wp-config.php.bak", "ALTA", "Backup de configuração do WordPress", lambda b: b"DB_PASSWORD" in b),
-    ("/config.php.bak", "ALTA", "Backup de arquivo de configuração", lambda b: b"<?php" in b),
-    ("/backup.sql", "ALTA", "Dump de banco de dados exposto", lambda b: re.search(rb"CREATE TABLE|INSERT INTO", b, re.I) is not None),
-    ("/dump.sql", "ALTA", "Dump de banco de dados exposto", lambda b: re.search(rb"CREATE TABLE|INSERT INTO", b, re.I) is not None),
-    ("/backup.zip", "ALTA", "Backup compactado exposto", lambda b: b.startswith(b"PK\x03\x04")),
-    ("/site.zip", "ALTA", "Backup compactado exposto", lambda b: b.startswith(b"PK\x03\x04")),
-    ("/backup.tar.gz", "ALTA", "Backup compactado exposto", lambda b: b.startswith(b"\x1f\x8b")),
-    ("/phpinfo.php", "MEDIA", "phpinfo() exposto", lambda b: b"PHP Version" in b and b"phpinfo" in b.lower()),
-    ("/info.php", "MEDIA", "phpinfo() exposto", lambda b: b"PHP Version" in b and b"phpinfo" in b.lower()),
-    ("/server-status", "MEDIA", "Apache server-status exposto", lambda b: b"Apache Server Status" in b),
-    ("/web.config", "MEDIA", "web.config do IIS exposto", lambda b: b"<configuration" in b),
-    ("/.DS_Store", "BAIXA", ".DS_Store exposto (lista arquivos da pasta)", lambda b: b[4:8] == b"Bud1"),
-    ("/composer.json", "BAIXA", "composer.json exposto (versões de dependências)", lambda b: b'"require"' in b),
-    ("/package.json", "BAIXA", "package.json exposto (versões de dependências)", lambda b: b'"dependencies"' in b),
-    ("/phpmyadmin/", "MEDIA", "phpMyAdmin acessível publicamente", lambda b: b"phpMyAdmin" in b),
-]
-
-
 def checar_arquivos(alvo: Alvo, cli: Cliente) -> list[Achado]:
     achados = []
     base = cli.req(f"/webcheck-{secrets.token_hex(6)}-nao-existe")
     if base is not None and base.status == 200:
         alvo.extras["catch_all"] = True  # SPA/erro "soft 404": os validadores de conteúdo resolvem
-    for caminho, sev, titulo, valida in ARQUIVOS:
-        r = cli.req(caminho, max_corpo=64_000)
-        if r is None or r.status != 200 or not r.corpo:
+    vistos: set[str] = set()
+    for arq in ARQUIVOS:
+        r = cli.req(arq.caminho, max_corpo=64_000)
+        if r is None or r.status != 200 or not r.corpo or not arq.valida(r.corpo):
             continue
-        if valida(r.corpo):
-            trecho = _texto(r.corpo[:80]).replace("\n", "\\n")
-            achados.append(Achado(
-                f"arquivo{caminho.replace('/', '-').rstrip('-')}", f"{titulo}: {caminho}", sev,
-                "Este arquivo nunca deveria ser público. Pode conter senhas, código-fonte, dados de "
-                "usuários ou detalhes internos.",
-                "Remova o arquivo da pasta pública do servidor, troque qualquer senha/chave que ele continha "
-                "e bloqueie arquivos ocultos (nginx: `location ~ /\\. { deny all; }`).",
-                evidencia=f"GET {caminho} -> 200: {trecho}...", owasp=A05))
+        if arq.titulo in vistos and arq.categoria == "backup":
+            continue  # um achado por tipo de backup basta
+        vistos.add(arq.titulo)
+        trecho = r.corpo[:80].decode("utf-8", errors="replace").replace("\n", "\\n")
+        achados.append(Achado(
+            f"arquivo{arq.caminho.replace('/', '-').rstrip('-')}", f"{arq.titulo}: {arq.caminho}", arq.severidade,
+            "Este caminho nunca deveria ser público. Pode conter senhas, código-fonte, dados de "
+            "usuários ou detalhes internos que ajudam um ataque.",
+            arq.correcao, evidencia=f"GET {arq.caminho} -> 200: {trecho}...", owasp=A05, categoria=arq.categoria))
     return achados
 
 

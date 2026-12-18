@@ -1,0 +1,6 @@
+# ARQUIVO FALSO para o lab
+services:
+  db:
+    image: mysql:5.7
+    environment:
+      MYSQL_ROOT_PASSWORD: senha-falsa-do-lab

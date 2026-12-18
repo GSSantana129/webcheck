@@ -22,6 +22,9 @@ class Achado:
     correcao: str            # como resolver
     evidencia: str = ""      # o que o scanner viu
     owasp: str = ""          # categoria do OWASP Top 10 (2021)
+    categoria: str = ""      # agrupamento interno (credenciais, codigo, cve...)
+    attack: list[str] = field(default_factory=list)   # técnicas MITRE ATT&CK (preenchido por mitre.py)
+    referencias: list[str] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         assert self.severidade in SEVERIDADES, self.severidade
@@ -116,8 +119,10 @@ def contexto_tls(verificar: bool) -> ssl.SSLContext:
 class Cliente:
     """Cliente HTTP educado: não segue redirecionamentos e faz pausa entre requisições."""
 
-    def __init__(self, base_url: str, timeout: float = 10, delay: float = 0.2, verificar_tls: bool = True):
+    def __init__(self, base_url: str, timeout: float = 10, delay: float = 0.2, verificar_tls: bool = True,
+                 headers_extra: dict | None = None):
         self.base = base_url
+        self.headers_extra = headers_extra or {}   # ex.: Cookie, CF-Access-Client-Id
         self.timeout = timeout
         self.delay = delay
         self.ctx = contexto_tls(verificar_tls)
@@ -139,6 +144,7 @@ class Cliente:
         else:
             conn = http.client.HTTPConnection(endereco(p.hostname), p.port or 80, timeout=self.timeout)
         h = {"Host": p.netloc, "User-Agent": USER_AGENT, "Accept": "*/*", "Connection": "close"}
+        h.update(self.headers_extra)
         h.update(headers or {})
         try:
             conn.putrequest(metodo, (p.path or "/") + (f"?{p.query}" if p.query else ""),

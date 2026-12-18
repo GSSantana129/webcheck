@@ -15,3 +15,8 @@ resultados/
 relatorio*.md
 relatorio*.json
 *.json.out
+
+# build
+build/
+dist/
+*.egg-info/

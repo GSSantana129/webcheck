@@ -28,8 +28,8 @@ class TestLab(unittest.TestCase):
         cls.servidores = servidor_sem_docker.iniciar(0, 0, silencioso=True)
         vuln, seg = (s.server_port for s in cls.servidores)
         sem_log = lambda *_: None  # noqa: E731
-        cls.vuln = executar(f"http://127.0.0.1:{vuln}/", dns=False, delay=0, progresso=sem_log)[1]
-        cls.seg = executar(f"http://127.0.0.1:{seg}/", dns=False, delay=0, progresso=sem_log)[1]
+        cls.vuln = executar(f"http://127.0.0.1:{vuln}/", dns=False, online=False, delay=0, progresso=sem_log)[1]
+        cls.seg = executar(f"http://127.0.0.1:{seg}/", dns=False, online=False, delay=0, progresso=sem_log)[1]
 
     @classmethod
     def tearDownClass(cls):
@@ -43,6 +43,7 @@ class TestLab(unittest.TestCase):
             "cookie-httponly-PHPSESSID", "cookie-samesite-PHPSESSID",
             "cors-reflete-credenciais", "arquivo-.git-HEAD", "arquivo-.git-config",
             "arquivo-.env", "arquivo-backup.sql", "listagem-diretorio", "robots-revela",
+            "arquivo-wp-config.php.bak", "arquivo-debug.log", "arquivo-docker-compose.yml",
         }
         faltando = esperados - ids(self.vuln)
         self.assertFalse(faltando, f"o scanner deixou de encontrar: {faltando}")
@@ -58,6 +59,24 @@ class TestLab(unittest.TestCase):
 
     def test_seguro_bloqueia_arquivos(self):
         self.assertFalse({i for i in ids(self.seg) if i.startswith("arquivo")})
+
+    def test_mitre_aplicado(self):
+        por_id = {a.id: a for a in self.vuln}
+        self.assertIn("T1552.001", por_id["arquivo-.env"].attack)
+        self.assertIn("T1213.003", por_id["arquivo-.git-HEAD"].attack)
+        self.assertIn("T1539", por_id["cookie-httponly-PHPSESSID"].attack)
+
+    def test_html_gerado(self):
+        from webcheck import relatorio_html, tecnologias, vulns
+        alvo = criar_alvo("http://127.0.0.1/")
+        alvo.home = Resposta(200, [("Server", "nginx/1.18.0")], b"<script src='/jquery-1.12.4.min.js'></script>", alvo.url)
+        res = [vulns.Resultado(t) for t in tecnologias.detectar(alvo.home)]
+        html = relatorio_html.gerar(alvo, self.vuln, 10, res)
+        self.assertTrue(html.startswith("<!DOCTYPE html>"))
+        self.assertIn("Repositório .git exposto", html)
+        self.assertIn("attack.mitre.org/techniques/T1552/001/", html)
+        self.assertIn("jQuery", html)
+        self.assertNotIn("<script>alert", html)
 
     def test_markdown_gerado(self):
         alvo = criar_alvo("http://127.0.0.1/")
@@ -78,6 +97,27 @@ class TestUnidades(unittest.TestCase):
         alvo = criar_alvo("https://exemplo.test/")
         alvo.home = Resposta(200, [("Set-Cookie", "sid=x; Secure; HttpOnly; SameSite=Lax")], b"", alvo.url)
         self.assertEqual(checar_cookies(alvo), [])
+
+    def test_detecta_tecnologias(self):
+        from webcheck import tecnologias
+        r = Resposta(200, [("Server", "Apache/2.4.41 (Ubuntu) OpenSSL/1.1.1f"), ("X-Powered-By", "PHP/7.4.3")],
+                     b'<meta name="generator" content="WordPress 6.4.2">'
+                     b'<script src="/wp-includes/js/jquery/jquery.min.js?ver=3.7.1"></script>'
+                     b'<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.min.js"></script>', "x")
+        achadas = {t.chave: t.versao for t in tecnologias.detectar(r)}
+        self.assertEqual(achadas, {"apache": "2.4.41", "openssl": "1.1.1f", "php": "7.4.3",
+                                   "wordpress": "6.4.2", "jquery": "3.7.1", "bootstrap": "5.3.2"})
+
+    def test_cloudflare(self):
+        from webcheck import cdn
+        alvo = criar_alvo("https://exemplo.test/")
+        alvo.home = Resposta(403, [("Server", "cloudflare"), ("CF-RAY", "abc"), ("cf-mitigated", "challenge")],
+                             b"<title>Just a moment...</title>", alvo.url)
+        self.assertEqual(cdn.detectar_cdn(alvo), "Cloudflare")
+        alvo.extras["cdn"] = "Cloudflare"
+        self.assertIn("cdn-bloqueou", ids(cdn.checar_cdn(alvo)))
+        self.assertTrue(cdn.eh_cloudflare("104.16.1.1"))
+        self.assertFalse(cdn.eh_cloudflare("8.8.8.8"))
 
     def test_url_sem_esquema_vira_https(self):
         self.assertEqual(criar_alvo("exemplo.test").esquema, "https")

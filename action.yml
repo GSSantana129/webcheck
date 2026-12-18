@@ -1,0 +1,66 @@
+name: "webcheck — check-up de segurança"
+description: "Roda o webcheck contra o seu site e publica o relatório HTML como artefato"
+author: "GSSantana129"
+branding:
+  icon: shield
+  color: green
+
+inputs:
+  url:
+    description: "URL do seu site (ex.: https://meusite.com.br)"
+    required: true
+  args:
+    description: "Opções extras do webcheck (ex.: --portas --sem-dns)"
+    required: false
+    default: ""
+  falhar-se-alta:
+    description: "Falhar o job quando houver achado de severidade ALTA (true/false)"
+    required: false
+    default: "true"
+
+outputs:
+  nota:
+    description: "Nota de A a F"
+    value: ${{ steps.scan.outputs.nota }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.13"
+    - name: Instalar webcheck
+      shell: bash
+      run: pip install --quiet "${{ github.action_path }}"
+    - name: Rodar webcheck
+      id: scan
+      shell: bash
+      env:
+        WEBCHECK_URL: ${{ inputs.url }}
+        WEBCHECK_ARGS: ${{ inputs.args }}
+      run: |
+        set +e
+        webcheck "$WEBCHECK_URL" --autorizado --html webcheck.html --json webcheck.json --saida webcheck.md $WEBCHECK_ARGS
+        codigo=$?
+        set -e
+        if [ -f webcheck.json ]; then
+          echo "nota=$(python -c "import json;print(json.load(open('webcheck.json'))['nota'])")" >> "$GITHUB_OUTPUT"
+          cat webcheck.md >> "$GITHUB_STEP_SUMMARY"
+        fi
+        echo "codigo=$codigo" >> "$GITHUB_OUTPUT"
+        if [ "$codigo" -ge 2 ]; then exit "$codigo"; fi
+    - name: Publicar relatório
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: relatorio-webcheck
+        path: |
+          webcheck.html
+          webcheck.json
+          webcheck.md
+    - name: Falhar se houver achado ALTA
+      if: inputs.falhar-se-alta == 'true' && steps.scan.outputs.codigo == '1'
+      shell: bash
+      run: |
+        echo "::error::webcheck encontrou problemas de severidade ALTA (veja o relatório nos artefatos)"
+        exit 1

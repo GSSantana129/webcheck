@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "webcheck"
+dynamic = ["version"]
+description = "Check-up de segurança não destrutivo para o seu próprio site (OWASP, CVEs, MITRE ATT&CK)"
+readme = "README.md"
+license = "MIT"
+authors = [{ name = "GSSantana129" }]
+requires-python = ">=3.10"
+dependencies = ["dnspython>=2.6", "certifi"]
+keywords = ["security", "scanner", "owasp", "cve", "mitre-attack", "pentest"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Topic :: Security",
+    "Natural Language :: Portuguese (Brazilian)",
+    "Environment :: Console",
+]
+
+[project.urls]
+Homepage = "https://github.com/GSSantana129/webcheck"
+
+[project.scripts]
+webcheck = "webcheck.cli:principal"
+
+[tool.setuptools]
+packages = ["webcheck"]
+
+[tool.setuptools.dynamic]
+version = { attr = "webcheck.__version__" }

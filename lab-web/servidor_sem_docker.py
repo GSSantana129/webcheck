@@ -28,7 +28,7 @@ CABECALHOS_SEGUROS = {
     "Referrer-Policy": "strict-origin-when-cross-origin",
     "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
 }
-BLOQUEADOS = re.compile(r"/\.(?!well-known)|\.(sql|bak|old|zip|tar|gz|swp)$", re.I)
+BLOQUEADOS = re.compile(r"/\.(?!well-known)|\.(sql|bak|old|zip|tar|gz|swp|log|yml|yaml)$", re.I)
 
 
 class Vulneravel(SimpleHTTPRequestHandler):

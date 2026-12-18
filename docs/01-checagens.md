@@ -119,10 +119,10 @@ O webcheck procura arquivos que aparecem com frequência em sites invadidos. Ele
 **Correção:** tire esses arquivos da pasta pública, **troque as senhas que estavam neles** e bloqueie por padrão:
 ```nginx
 location ~ /\.(?!well-known) { return 404; }
-location ~* \.(sql|bak|old|zip|tar|gz|swp)$ { return 404; }
+location ~* \.(sql|bak|old|zip|tar|gz|swp|log|yml|yaml)$ { return 404; }
 ```
 ```apache
-<FilesMatch "^\.|\.(sql|bak|old|zip|tar|gz|swp)$">
+<FilesMatch "^\.|\.(sql|bak|old|zip|tar|gz|swp|log|yml|yaml)$">
     Require all denied
 </FilesMatch>
 ```

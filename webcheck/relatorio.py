@@ -46,9 +46,11 @@ def imprimir(alvo: Alvo, achados: list[Achado], requisicoes: int) -> None:
         if a.evidencia:
             print(f"   Evidência: {a.evidencia}")
         print(f"   ✔ Correção: {a.correcao}")
+        if a.attack:
+            print(f"   ATT&CK: {', '.join(a.attack)}")
     if not achados:
         print("\nNenhum problema encontrado nas checagens automáticas. 🎉")
-    print("\nLembre: checagem automática não substitui testes manuais (veja docs/02-testes-ativos-zap.md).")
+    print("\nLembre: checagem automática não substitui testes manuais (guia: docs/02-testes-ativos-zap.md no repositório).")
 
 
 def markdown(alvo: Alvo, achados: list[Achado], requisicoes: int) -> str:
@@ -77,6 +79,11 @@ def markdown(alvo: Alvo, achados: list[Achado], requisicoes: int) -> str:
         if a.evidencia:
             linhas += [f"**Evidência:** `{a.evidencia}`", ""]
         linhas += [f"**Correção:** {a.correcao}", ""]
+        if a.attack:
+            linhas += ["**MITRE ATT&CK:** " + ", ".join(f"[{t}](https://attack.mitre.org/techniques/{t.replace('.', '/')}/)"
+                                                       for t in a.attack), ""]
+        if a.referencias:
+            linhas += ["**Referências:** " + " · ".join(a.referencias[:10]), ""]
     linhas += ["---", "",
                "*Gerado pelo webcheck. Checagens automáticas não substituem um pentest manual.*", ""]
     return "\n".join(linhas)

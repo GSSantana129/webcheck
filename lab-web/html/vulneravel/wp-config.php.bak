@@ -1,0 +1,5 @@
+<?php
+// ARQUIVO FALSO para o lab
+define( 'DB_NAME', 'loja' );
+define( 'DB_USER', 'loja' );
+define( 'DB_PASSWORD', 'senha-falsa-do-lab' );
