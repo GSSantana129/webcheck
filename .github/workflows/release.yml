@@ -81,7 +81,8 @@ jobs:
             | Linux | `webcheck-linux-x64` (rode `chmod +x` antes) |
             | macOS (Apple Silicon) | `webcheck-macos-arm64` (rode `chmod +x` e libere em Ajustes → Privacidade e Segurança) |
 
-            Não precisa instalar Python. Exemplo: `webcheck-windows-x64.exe https://seusite.com.br --html relatorio.html`
+            Não precisa instalar Python. **Duplo clique** abre o modo interativo (pergunta o site e abre o relatório no navegador).
+            Pelo terminal: `webcheck-windows-x64.exe https://seusite.com.br --html relatorio.html`
 
             > O Windows pode mostrar "O Windows protegeu o computador" porque o executável não tem assinatura digital:
             > clique em **Mais informações → Executar assim mesmo**. Confira o arquivo com `SHA256SUMS.txt`.

@@ -43,8 +43,12 @@ Baixe na página de **[Releases](https://github.com/GSSantana129/webcheck/releas
 | Linux | `webcheck-linux-x64` |
 | macOS (Apple Silicon) | `webcheck-macos-arm64` |
 
+**Jeito mais fácil:** dê **duplo clique** no arquivo. Ele pergunta qual site testar, roda o check-up,
+salva o relatório HTML na mesma pasta e abre no navegador.
+
+**Pelo terminal** (todas as opções, veja `--help`):
 ```powershell
-# Windows (PowerShell, na pasta onde baixou)
+# Windows: na pasta onde baixou, botão direito → "Abrir no Terminal"
 .\webcheck-windows-x64.exe https://seusite.com.br --html relatorio.html
 ```
 ```bash

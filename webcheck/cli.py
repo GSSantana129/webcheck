@@ -2,7 +2,11 @@
 from __future__ import annotations
 
 import argparse
+import re
 import sys
+import webbrowser
+from datetime import datetime
+from pathlib import Path
 
 from . import (__version__, cdn, checks_dns, checks_portas, checks_tls, checks_web, mitre, relatorio,
                relatorio_html, tecnologias, vulns)
@@ -97,10 +101,79 @@ def _headers(args) -> dict:
     return h
 
 
+def _salvar_relatorio_html(conteudo: str, host: str) -> Path:
+    seguro = re.sub(r"[^\w.-]", "_", host)  # (sem barra invertida dentro da f-string: Python 3.10)
+    nome = f"webcheck-{seguro}-{datetime.now():%Y%m%d-%H%M}.html"
+    for pasta in (Path.cwd(), Path.home() / "Documents", Path.home()):
+        try:
+            caminho = pasta / nome
+            caminho.write_text(conteudo, encoding="utf-8")
+            return caminho.resolve()
+        except OSError:
+            continue
+    raise OSError("não consegui salvar o relatório em nenhuma pasta")
+
+
+def modo_interativo() -> int:
+    """Usado quando o programa abre sem argumentos (ex.: duplo clique no .exe)."""
+    print(f"webcheck {__version__} — check-up de segurança para o seu site\n")
+    print(AVISO)
+    print("\nDica: para mais opções rode pelo terminal com --help.\n")
+    url = input("Qual site você quer testar? (ex.: https://meusite.com.br): ").strip()
+    if not url:
+        print("Nenhum endereço informado.")
+        return 2
+    try:
+        alvo = criar_alvo(url)
+    except ValueError as e:
+        print(e)
+        return 2
+    if not alvo.local:
+        resp = input(f"Você é dono de {alvo.host} ou tem autorização por escrito para testá-lo? [s/N] ")
+        if resp.strip().lower() not in ("s", "sim", "y", "yes"):
+            print("Cancelado.")
+            return 2
+
+    print(f"\nAnalisando {alvo.url} ... (pode levar até 1 minuto)")
+    try:
+        alvo, achados, n, resultados = executar(url)
+    except ConnectionError as e:
+        print(e)
+        return 2
+    relatorio.imprimir(alvo, achados, n)
+    caminho = _salvar_relatorio_html(relatorio_html.gerar(alvo, achados, n, resultados), alvo.host)
+    print(f"\nRelatório HTML salvo em: {caminho}")
+    try:
+        webbrowser.open(caminho.as_uri())
+        print("Abrindo o relatório no navegador...")
+    except Exception:
+        pass
+    return 1 if any(a.severidade == "ALTA" for a in achados) else 0
+
+
+def _pausar() -> None:
+    try:
+        input("\nPressione Enter para fechar...")
+    except (EOFError, KeyboardInterrupt):
+        pass
+
+
 def main(argv: list[str] | None = None) -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
         sys.stderr.reconfigure(encoding="utf-8")
+
+    # aberto sem argumentos (duplo clique no executável): pergunta a URL em vez de dar erro
+    if argv is None and len(sys.argv) == 1 and sys.stdin.isatty():
+        try:
+            codigo = modo_interativo()
+        except KeyboardInterrupt:
+            codigo = 2
+        except Exception as e:  # nunca fechar a janela sem mostrar o erro
+            print(f"\nErro inesperado: {e}")
+            codigo = 2
+        _pausar()
+        return codigo
 
     p = argparse.ArgumentParser(
         prog="webcheck",

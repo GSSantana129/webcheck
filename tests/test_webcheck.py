@@ -78,6 +78,35 @@ class TestLab(unittest.TestCase):
         self.assertIn("jQuery", html)
         self.assertNotIn("<script>alert", html)
 
+    def test_modo_interativo(self):
+        """Simula o duplo clique: sem argumentos, responde a URL e confere o HTML salvo."""
+        import contextlib
+        import io
+        import os
+        import tempfile
+        from unittest import mock
+        from webcheck import cli
+        porta = self.servidores[0].server_port
+        respostas = iter([f"http://127.0.0.1:{porta}", ""])
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch("builtins.input", lambda *_: next(respostas)), \
+                mock.patch.object(sys, "argv", ["webcheck"]), \
+                mock.patch.object(sys.stdin, "isatty", lambda: True), \
+                mock.patch("webbrowser.open") as abrir, \
+                mock.patch("webcheck.cli.executar",
+                           lambda url: executar(url, dns=False, online=False, delay=0, progresso=lambda *_: None)):
+            antes = os.getcwd()
+            os.chdir(tmp)
+            try:
+                with contextlib.redirect_stdout(io.StringIO()):
+                    codigo = cli.main()
+                gerados = [f for f in os.listdir(tmp) if f.endswith(".html")]
+            finally:
+                os.chdir(antes)
+        self.assertEqual(codigo, 1)            # o lab vulnerável tem achado ALTA
+        self.assertEqual(len(gerados), 1)
+        abrir.assert_called_once()
+
     def test_markdown_gerado(self):
         alvo = criar_alvo("http://127.0.0.1/")
         md = relatorio.markdown(alvo, self.vuln, 10)
